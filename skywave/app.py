@@ -1,0 +1,173 @@
+"""Flask web server: REST API + Server-Sent Events + the single-page UI."""
+
+import json
+import platform
+import queue
+
+from flask import Flask, Response, jsonify, render_template, request, stream_with_context
+
+from . import APP_NAME, __version__, config, devices, spaceweather, tools
+from .events import bus
+from .modes import MODES
+
+app = Flask(__name__)
+app.config["DEMO"] = False
+
+
+def _err(msg, code=400):
+    return jsonify({"ok": False, "error": str(msg)}), code
+
+
+def _mode(name):
+    m = MODES.get(name)
+    if not m:
+        raise KeyError(name)
+    return m
+
+
+@app.get("/")
+def index():
+    return render_template("index.html", app_name=APP_NAME, version=__version__)
+
+
+@app.get("/api/info")
+def info():
+    return jsonify({"app": APP_NAME, "version": __version__, "demo": app.config["DEMO"],
+                    "platform": f"{platform.system()} {platform.release()}",
+                    "python": platform.python_version(), "settings": config.get()})
+
+
+@app.get("/api/modes")
+def list_modes():
+    return jsonify([dict(m.describe(), status=m.status()) for m in MODES.values()])
+
+
+@app.post("/api/modes/<name>/start")
+def start_mode(name):
+    try:
+        m = _mode(name)
+        m.start(request.get_json(silent=True) or {}, demo=app.config["DEMO"])
+        return jsonify({"ok": True, "status": m.status()})
+    except KeyError:
+        return _err("Unknown mode", 404)
+    except (RuntimeError, ValueError) as e:
+        return _err(e)
+
+
+@app.post("/api/modes/<name>/stop")
+def stop_mode(name):
+    try:
+        m = _mode(name)
+    except KeyError:
+        return _err("Unknown mode", 404)
+    m.stop()
+    return jsonify({"ok": True, "status": m.status()})
+
+
+@app.get("/api/modes/<name>/recent")
+def recent(name):
+    if name not in MODES:
+        return _err("Unknown mode", 404)
+    return jsonify(bus.recent(name, int(request.args.get("limit", 500))))
+
+
+@app.post("/api/modes/<name>/clear")
+def clear(name):
+    if name not in MODES:
+        return _err("Unknown mode", 404)
+    bus.clear(name)
+    for attr in ("aircraft", "vessels", "stations", "meters"):
+        if hasattr(MODES[name], attr):
+            getattr(MODES[name], attr).clear()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/modes/<name>/export.csv")
+def export(name):
+    if name not in MODES:
+        return _err("Unknown mode", 404)
+    return Response(bus.export_csv(name), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename=skywave-{name}.csv"})
+
+
+@app.get("/api/stream")
+def stream():
+    def gen():
+        q = bus.subscribe()
+        try:
+            yield "retry: 3000\n\n"
+            while True:
+                try:
+                    msg = q.get(timeout=15)
+                    yield f"data: {json.dumps(msg, default=str)}\n\n"
+                except queue.Empty:
+                    yield ": keep-alive\n\n"
+        finally:
+            bus.unsubscribe(q)
+    return Response(stream_with_context(gen()), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/listen/audio")
+def listen_audio():
+    m = MODES["listen"]
+    if m.running:
+        m.stop()
+    try:
+        m.start(dict(request.args), demo=app.config["DEMO"])
+    except (RuntimeError, ValueError) as e:
+        return _err(e)
+
+    def gen():
+        try:
+            yield from m.audio_chunks()
+        finally:
+            m.stop()
+    return Response(stream_with_context(gen()), mimetype="application/octet-stream",
+                    headers={"Cache-Control": "no-cache", "X-Sample-Rate": "24000"})
+
+
+@app.get("/api/devices")
+def list_devices():
+    if app.config["DEMO"]:
+        return jsonify([{"index": 0, "name": "Demo RTL-SDR (simulated)", "serial": "00000001",
+                         "in_use_by": devices.owners().get(0, "")}])
+    return jsonify(devices.detect(force=request.args.get("refresh") == "1"))
+
+
+@app.get("/api/tools")
+def list_tools():
+    return jsonify(tools.status())
+
+
+@app.route("/api/settings", methods=["GET", "POST"])
+def settings():
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        try:
+            if "default_ppm" in data:
+                data["default_ppm"] = int(data["default_ppm"])
+            for k in ("station_lat", "station_lon"):
+                if k in data:
+                    data[k] = float(data[k])
+            if "port" in data:
+                data["port"] = int(data["port"])
+            if "log_to_disk" in data:
+                data["log_to_disk"] = bool(data["log_to_disk"])
+        except (TypeError, ValueError):
+            return _err("Invalid number in settings")
+        return jsonify({"ok": True, "settings": config.update(data)})
+    return jsonify(config.get())
+
+
+@app.get("/api/spaceweather")
+def space_weather():
+    return jsonify(spaceweather.summary(force=request.args.get("refresh") == "1"))
+
+
+def stop_all():
+    for m in MODES.values():
+        try:
+            m.stop()
+        except Exception:
+            pass

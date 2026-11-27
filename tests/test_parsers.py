@@ -1,0 +1,133 @@
+"""Parser tests. Run:  python -m pytest tests   (or: python tests/test_parsers.py)"""
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from skywave.devices import parse_rtl_test
+from skywave.modes.acars import AcarsMode
+from skywave.modes.adsb import AdsbMode
+from skywave.modes.ais import AisMode
+from skywave.modes.aprs import AprsMode, parse_mic_e, parse_position
+from skywave.modes.base import fmt_m, mhz
+from skywave.modes.meters import MetersMode
+from skywave.modes.pager import PagerMode
+from skywave.modes.sensors import SensorsMode
+
+
+def test_freq():
+    assert mhz("152.0075", 1) == 152.0075
+    assert mhz("433.92M", 1) == 433.92
+    assert mhz("162550000", 1) == 162.55
+    assert fmt_m(144.39) == "144.39M"
+
+
+def test_rtl_test():
+    out = """Found 2 device(s):
+  0:  Realtek, RTL2838UHIDIR, SN: 00000001
+  1:  RTLSDRBlog, Blog V4, SN: 00000102
+
+Using device 0: Generic RTL2832U OEM"""
+    d = parse_rtl_test(out)
+    assert len(d) == 2 and d[1]["serial"] == "00000102" and d[0]["name"].startswith("Realtek")
+
+
+def test_pager():
+    p = PagerMode()
+    r = p.parse_line("POCSAG1200: Address: 1234567  Function: 3  Alpha:   HELLO WORLD<NUL><NUL>")
+    assert r["address"] == "1234567" and r["message"] == "HELLO WORLD" and r["type"] == "Alpha"
+    r = p.parse_line("POCSAG512: Address:  204812  Function: 0")
+    assert r["type"] == "Tone"
+    r = p.parse_line("FLEX|2026-11-26 19:02:11|1600/2/K/A|08.112|001992431|ALN|HVAC ALARM")
+    assert r["address"] == "1992431" and r["message"] == "HVAC ALARM" and r["protocol"] == "FLEX 1600"
+    r = p.parse_line("FLEX: 2026-11-26 19:03:40 3200/4/C/A 02.021 [000771100] ALN TEST PAGE")
+    assert r["address"] == "771100" and r["message"] == "TEST PAGE"
+    assert p.parse_line("multimon-ng 1.3.1") is None
+
+
+def test_sensors():
+    s = SensorsMode()
+    r = s.parse_line(json.dumps({"model": "Acurite-Tower", "id": 5, "temperature_C": 20.1,
+                                 "humidity": 50, "battery_ok": 1}))
+    assert r["model"] == "Acurite-Tower" and "temp °C: 20.1" in r["summary"] and r["battery"] == "OK"
+
+
+def test_adsb():
+    a = AdsbMode()
+    r = a.parse_line("MSG,3,1,1,A1B2C3,1,2026/11/26,19:00:00.000,2026/11/26,19:00:00.000,,35000,,,34.95000,-120.43000,,,0,0,0,0")
+    assert r["icao"] == "A1B2C3" and r["altitude"] == 35000 and r["lat"] == 34.95
+    a._last_emit.clear()
+    r = a.parse_line("MSG,1,1,1,A1B2C3,1,,,,,SWA1234 ,,,,,,,,,,,")
+    assert r["callsign"] == "SWA1234" and r["altitude"] == 35000   # earlier data kept
+
+
+def test_ais():
+    a = AisMode()
+    a.parse_line(json.dumps({"mmsi": 366999001, "type": 5, "shipname": "SEA OTTER"}))
+    r = a.parse_line(json.dumps({"mmsi": 366999001, "type": 1, "lat": 34.5, "lon": -120.9, "speed": 9.1}))
+    assert r["name"] == "SEA OTTER" and r["lat"] == 34.5
+    r = a.parse_line(json.dumps({"mmsi": 1, "lat": 91, "lon": 181}))
+    assert r["lat"] is None
+
+
+def test_aprs_positions():
+    lat, lon, sym, c = parse_position("!3457.18N/12026.14W>Hello")
+    assert abs(lat - 34.953) < 0.001 and abs(lon + 120.4357) < 0.001 and c == "Hello"
+    lat, lon, _, _ = parse_position("@092345z3457.18N/12026.14W_weather")
+    assert abs(lat - 34.953) < 0.001
+    # compressed example from the APRS 1.01 spec: /5L!!<*e7> = 49°30.00'N 72°45.00'W
+    lat, lon, _, _ = parse_position("!/5L!!<*e7>7P[")
+    assert abs(lat - 49.5) < 0.01 and abs(lon + 72.75) < 0.01
+    # Mic-E example from the APRS spec: dest S32UVT = 33°25.64'N, lon 112°07.74'W
+    r = parse_mic_e("S32UVT", "`(_fn\"Oj/")
+    assert r and abs(r[0] - 33.42733) < 0.001 and abs(r[1] + 112.129) < 0.001
+
+
+def test_aprs_line():
+    a = AprsMode()
+    r = a.parse_line("APRS: K6ABC-9>APDW16,WIDE1-1,WIDE2-1:!3457.18N/12026.14W>Mobile")
+    assert r["callsign"] == "K6ABC-9" and r["dest"] == "APDW16" and r["comment"] == "Mobile"
+    assert a.parse_line("AFSK1200: fm K6ABC-9 to APDW16") is None
+
+
+def test_acars():
+    a = AcarsMode()
+    r = a.parse_line(json.dumps({"freq": 131.55, "tail": ".N8325S", "flight": "WN1462", "label": "H1", "text": "HI"}))
+    assert r["tail"] == "N8325S" and r["flight"] == "WN1462"
+    a.device = 0
+    cmd = a.build_commands({"freqs": "131.550 130.025", "gain": "auto", "ppm": 0})[0]
+    assert "-g" not in cmd and cmd[-2:] == ["131.550", "130.025"]
+    cmd = a.build_commands({"freqs": "131.550", "gain": "40", "ppm": 2})[0]
+    assert cmd[cmd.index("-g") + 1] == "400"
+
+
+def test_meters():
+    m = MetersMode()
+    r = m.parse_line(json.dumps({"Type": "SCM", "Message": {"ID": 123, "Type": 7, "Consumption": 4500}}))
+    assert r["meter_id"] == "123" and r["consumption"] == 4500 and r["ert_type"] == 7
+
+
+def test_pager_command():
+    p = PagerMode()
+    p.device = 1
+    import skywave.tools as t
+    orig = t.find
+    t.find = lambda name: name
+    try:
+        rtl, mm = p.build_commands({"freq": "152.0075", "gain": "35", "ppm": 3, "squelch": 0, "protocols": "all"})
+    finally:
+        t.find = orig
+    assert rtl[:5] == ["rtl_fm", "-d", "1", "-f", "152.0075M"] and "-g" in rtl and rtl[-1] == "-"
+    assert "FLEX" in mm and "POCSAG1200" in mm and mm[-1] == "-"
+
+
+if __name__ == "__main__":
+    n = 0
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            n += 1
+            print("ok", name)
+    print(f"{n} tests passed")
