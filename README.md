@@ -7,6 +7,30 @@ APRS, ACARS and utility meters, or just listen to a frequency. Everything runs i
 Inspired by [iNTERCEPT](https://github.com/smittix/intercept) (Apache-2.0). This is an
 independent, original implementation; no iNTERCEPT code is used.
 
+![Pager decoding (demo mode)](docs/screenshots/pager.png)
+
+## How it works
+
+Skywave Intercept is a small Python web server. When you press **Start** on a mode, it runs a
+proven open-source decoder (rtl_fm, multimon-ng, rtl_433, dump1090, AIS-catcher, acarsdec or
+rtlamr) against your RTL-SDR. It reads the decoder's output line by line, turns each decode
+into a clean record, and streams it to your browser in real time. You get one consistent
+interface instead of a separate command-line window for each decoder.
+
+- **No cloud, no account.** Everything runs on your own PC, and nothing is uploaded anywhere.
+- **Same app on Windows and Linux.** One codebase, with an installer for each.
+- **Works from any device.** Use `--lan` and open it on a phone, tablet or another PC.
+
+## Requirements
+
+| | Minimum |
+|---|---|
+| OS | Windows 10/11 (64-bit), or Ubuntu / Debian / Raspberry Pi OS (64-bit) |
+| Python | 3.9 or newer (the Windows installer can install it for you) |
+| Radio | An RTL-SDR dongle (RTL2832U), e.g. RTL-SDR Blog V3/V4 or a Nooelec NESDR |
+| Antenna | Matched to the band: ~1090 MHz for aircraft, ~162 MHz for AIS/weather, ~144 MHz for APRS, 433 MHz for sensors |
+| Browser | Any current Chrome, Edge or Firefox |
+
 ## Features (v1.0.0)
 
 | Mode | What it does | Decoder it runs |
@@ -28,6 +52,14 @@ Also included:
 - `--demo` mode with simulated data, for trying the UI without an SDR
 - `--lan` to open it from a phone, iPad or another PC on your network
 
+## Screenshots
+
+| Dashboard | Tools & settings |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Tools](docs/screenshots/tools.png) |
+
+*Screenshots taken in `--demo` mode with simulated data.*
+
 ## Install: Windows
 
 1. Install the **WinUSB driver** for your dongle with [Zadig](https://zadig.akeo.ie) if you haven't already.
@@ -48,7 +80,7 @@ Also included:
 ## Install: Ubuntu / Debian / Raspberry Pi OS
 
 ```bash
-git clone https://github.com/<you>/skywave-intercept.git
+git clone https://github.com/ImmortalVenm/skywave-intercept.git
 cd skywave-intercept
 ./install/install_linux.sh            # core: pager, sensors, APRS, listen, ADS-B
 ./install/install_linux.sh --all      # also builds AIS-catcher, acarsdec, installs rtlamr
