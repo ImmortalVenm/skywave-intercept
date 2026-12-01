@@ -87,7 +87,7 @@ def export(name):
     if name not in MODES:
         return _err("Unknown mode", 404)
     return Response(bus.export_csv(name), mimetype="text/csv",
-                    headers={"Content-Disposition": f"attachment; filename=skywave-{name}.csv"})
+                    headers={"Content-Disposition": f"attachment; filename=radiodeck-{name}.csv"})
 
 
 @app.get("/api/stream")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start Skywave Intercept.
+"""Start RadioDeck.
 
     python run.py              # http://127.0.0.1:5050 (this computer only)
     python run.py --lan        # allow phones/tablets/other PCs on your network
@@ -13,8 +13,8 @@ import sys
 import threading
 import webbrowser
 
-from skywave import APP_NAME, __version__, config
-from skywave.app import app, stop_all
+from radiodeck import APP_NAME, __version__, config
+from radiodeck.app import app, stop_all
 
 
 def main():

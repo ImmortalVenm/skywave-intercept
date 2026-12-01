@@ -68,12 +68,14 @@ TOOLS = {
 
 
 def _search_dirs():
-    dirs = [str(config.BIN_DIR)]
-    # Windows zips are often extracted into sub-folders of bin/
-    if config.BIN_DIR.exists():
-        for root, subdirs, _files in os.walk(config.BIN_DIR):
-            for s in subdirs:
-                dirs.append(os.path.join(root, s))
+    dirs = []
+    for base in dict.fromkeys([config.BIN_DIR, config.APP_BIN_DIR]):
+        dirs.append(str(base))
+        # Windows zips are often extracted into sub-folders of bin/
+        if base.exists():
+            for root, subdirs, _files in os.walk(base):
+                for s in subdirs:
+                    dirs.append(os.path.join(root, s))
     home_go = os.path.join(os.path.expanduser("~"), "go", "bin")
     dirs.append(home_go)
     return dirs

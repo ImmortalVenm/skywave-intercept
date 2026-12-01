@@ -1,4 +1,4 @@
-# Skywave Intercept
+# RadioDeck
 
 Browser-based SDR signal monitoring for **Windows 10/11** and **Ubuntu / Raspberry Pi OS**.
 Plug in an RTL-SDR, open the web page, and decode pagers, weather sensors, aircraft, ships,
@@ -11,7 +11,7 @@ independent, original implementation; no iNTERCEPT code is used.
 
 ## How it works
 
-Skywave Intercept is a small Python web server. When you press **Start** on a mode, it runs a
+RadioDeck is a small Python web server. When you press **Start** on a mode, it runs a
 proven open-source decoder (rtl_fm, multimon-ng, rtl_433, dump1090, AIS-catcher, acarsdec or
 rtlamr) against your RTL-SDR. It reads the decoder's output line by line, turns each decode
 into a clean record, and streams it to your browser in real time. You get one consistent
@@ -31,7 +31,7 @@ interface instead of a separate command-line window for each decoder.
 | Antenna | Matched to the band: ~1090 MHz for aircraft, ~162 MHz for AIS/weather, ~144 MHz for APRS, 433 MHz for sensors |
 | Browser | Any current Chrome, Edge or Firefox |
 
-## Features (v1.0.0)
+## Features (v1.1.0)
 
 | Mode | What it does | Decoder it runs |
 |---|---|---|
@@ -60,16 +60,30 @@ Also included:
 
 *Screenshots taken in `--demo` mode with simulated data.*
 
-## Install: Windows
+## Install: the easy way (installers)
+
+Download from the **[Releases page](https://github.com/ImmortalVenm/radiodeck/releases)**:
+
+| System | File | How |
+|---|---|---|
+| Windows 10/11 | `RadioDeck-1.1.0-Setup.exe` | Double-click it. No admin rights needed. It adds Start Menu and desktop shortcuts, plus an uninstaller under *Settings → Apps*. During setup, a window installs Python (if missing) and downloads the decoders. |
+| Ubuntu 22.04+ / Debian 12+ / Raspberry Pi OS | `radiodeck_1.1.0_all.deb` | `sudo apt install ./radiodeck_1.1.0_all.deb`, then run `radiodeck` or open it from the app menu. rtl-sdr, multimon-ng, rtl_433 and dump1090 install automatically. |
+
+Windows may show **"Windows protected your PC"** because the installer isn't code-signed.
+Click **More info → Run anyway**.
+
+The `.deb` keeps your settings in `~/.local/share/radiodeck`. To remove it: `sudo apt remove radiodeck`.
+
+## Install: Windows (script)
 
 1. Install the **WinUSB driver** for your dongle with [Zadig](https://zadig.akeo.ie) if you haven't already.
    (If SDR#, SDR++ or SDR Console already work with the dongle, this is done.)
-2. Download or clone this repo, e.g. to `C:\SDR\skywave-intercept`.
+2. Download or clone this repo, e.g. to `C:\SDR\radiodeck`.
 3. Double-click **`install\install_windows.bat`**.
    - It installs Python 3.12 via winget if needed, creates `.venv`, and installs Flask.
    - It downloads the latest Windows builds of rtl-sdr (RTL-SDR Blog), rtl_433, AIS-catcher,
      rtlamr and multimon-ng from their GitHub releases into `bin\`, when a Windows zip exists.
-   - It creates a **Skywave Intercept** desktop shortcut.
+   - It creates a **RadioDeck** desktop shortcut.
 4. Double-click the shortcut. Your browser opens at `http://127.0.0.1:5050`.
 
 > Some projects don't publish Windows builds (notably **acarsdec**, and sometimes **multimon-ng**
@@ -77,11 +91,11 @@ Also included:
 > and it will be found automatically. For aircraft on Windows, the easiest route is the
 > **Remote** source pointed at a Linux box that runs dump1090.
 
-## Install: Ubuntu / Debian / Raspberry Pi OS
+## Install: Ubuntu / Debian / Raspberry Pi OS (script)
 
 ```bash
-git clone https://github.com/ImmortalVenm/skywave-intercept.git
-cd skywave-intercept
+git clone https://github.com/ImmortalVenm/radiodeck.git
+cd radiodeck
 ./install/install_linux.sh            # core: pager, sensors, APRS, listen, ADS-B
 ./install/install_linux.sh --all      # also builds AIS-catcher, acarsdec, installs rtlamr
 ./start.sh
@@ -135,18 +149,26 @@ There is **no login**. Only use `--lan` on a network you trust.
 
 ```
 run.py                  start the web server
-skywave/app.py          Flask routes + live event stream (Server-Sent Events)
-skywave/modes/*.py      one file per decoder mode (command builder + output parser + demo data)
-skywave/process.py      runs decoder programs and pipes them together (Windows + Linux)
-skywave/devices.py      dongle detection and per-device lock
-skywave/tools.py        finds decoder programs (bin/, PATH, ~/go/bin, config overrides)
-skywave/static, templates   web UI (plain JS, Leaflet bundled locally)
-install/                Windows and Linux installers
+radiodeck/app.py          Flask routes + live event stream (Server-Sent Events)
+radiodeck/modes/*.py      one file per decoder mode (command builder + output parser + demo data)
+radiodeck/process.py      runs decoder programs and pipes them together (Windows + Linux)
+radiodeck/devices.py      dongle detection and per-device lock
+radiodeck/tools.py        finds decoder programs (bin/, PATH, ~/go/bin, config overrides)
+radiodeck/static, templates   web UI (plain JS, Leaflet bundled locally)
+install/                Windows and Linux install scripts
+packaging/              Setup.exe (NSIS) and .deb build scripts, app icon
 tests/                  parser tests:  python tests/test_parsers.py
 ```
 
-To add a mode, copy `skywave/modes/sensors.py`, change `build_commands`, `parse_line`,
-`fields` and `columns`, then register it in `skywave/modes/__init__.py`. The UI builds itself
+Build the installers (on Ubuntu: `sudo apt install nsis`):
+
+```bash
+./packaging/build_windows_installer.sh   # -> dist/RadioDeck-<version>-Setup.exe
+./packaging/build_deb.sh                 # -> dist/radiodeck_<version>_all.deb
+```
+
+To add a mode, copy `radiodeck/modes/sensors.py`, change `build_commands`, `parse_line`,
+`fields` and `columns`, then register it in `radiodeck/modes/__init__.py`. The UI builds itself
 from those definitions.
 
 ## Legal
@@ -158,7 +180,7 @@ messages.
 
 ## Credits & licences
 
-Skywave Intercept is MIT licensed (see `LICENSE`). It runs, but does not include, these
+RadioDeck is MIT licensed (see `LICENSE`). It runs, but does not include, these
 separately licensed programs: rtl-sdr, multimon-ng, rtl_433, dump1090/readsb, AIS-catcher,
-acarsdec and rtlamr. Leaflet (BSD-2-Clause) is bundled in `skywave/static/vendor/leaflet`.
+acarsdec and rtlamr. Leaflet (BSD-2-Clause) is bundled in `radiodeck/static/vendor/leaflet`.
 Space weather data comes from NOAA SWPC.

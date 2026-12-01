@@ -6,9 +6,29 @@ import threading
 from pathlib import Path
 
 APP_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = APP_DIR / "data"
+
+
+def _base_dir():
+    """Where settings, logs and downloaded tools live.
+
+    Portable/Windows installs keep them next to the app. A system install
+    (e.g. the .deb in /opt/radiodeck) is read-only, so use the user's folder.
+    """
+    env = os.environ.get("RADIODECK_HOME")
+    if env:
+        return Path(env)
+    if os.access(APP_DIR, os.W_OK):
+        return APP_DIR
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "RadioDeck"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "radiodeck"
+
+
+BASE_DIR = _base_dir()
+DATA_DIR = BASE_DIR / "data"
 LOG_DIR = DATA_DIR / "logs"
-BIN_DIR = APP_DIR / "bin"
+BIN_DIR = BASE_DIR / "bin"
+APP_BIN_DIR = APP_DIR / "bin"
 CONFIG_FILE = DATA_DIR / "config.json"
 
 DEFAULTS = {

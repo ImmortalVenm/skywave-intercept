@@ -1,5 +1,5 @@
 @echo off
-REM Start Skywave Intercept. Extra options: --demo  --lan  --port 5051
+REM Start RadioDeck. Extra options: --demo  --lan  --port 5051
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   echo Not installed yet. Run install\install_windows.bat first.

@@ -1,4 +1,4 @@
-/* Skywave Intercept front end. Plain JavaScript, no build step.
+/* RadioDeck front end. Plain JavaScript, no build step.
    All decoded radio text is inserted with textContent (never innerHTML). */
 "use strict";
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Skywave Intercept installer for Ubuntu / Debian / Raspberry Pi OS.
+# RadioDeck installer for Ubuntu / Debian / Raspberry Pi OS.
 #
 #   ./install/install_linux.sh                 core install (pager, sensors, APRS, listen, ADS-B)
 #   ./install/install_linux.sh --all           also build AIS-catcher, acarsdec and rtlamr
@@ -7,7 +7,7 @@
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC_DIR="$HOME/.cache/skywave-intercept-src"
+SRC_DIR="$HOME/.cache/radiodeck-src"
 WITH_AIS=0; WITH_ACARS=0; WITH_METERS=0; RTLSDR_BLOG=0; SERVICE=0; BLACKLIST=1
 
 for a in "$@"; do
@@ -92,10 +92,10 @@ chmod +x start.sh
 
 say "Adding a menu launcher"
 mkdir -p "$HOME/.local/share/applications"
-cat > "$HOME/.local/share/applications/skywave-intercept.desktop" <<EOF
+cat > "$HOME/.local/share/applications/radiodeck.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Skywave Intercept
+Name=RadioDeck
 Comment=SDR signal monitoring
 Exec=$APP_DIR/start.sh
 Terminal=true
@@ -105,9 +105,9 @@ EOF
 if [ "$SERVICE" -eq 1 ]; then
   say "Installing systemd user service (starts at login, LAN access on)"
   mkdir -p "$HOME/.config/systemd/user"
-  cat > "$HOME/.config/systemd/user/skywave-intercept.service" <<EOF
+  cat > "$HOME/.config/systemd/user/radiodeck.service" <<EOF
 [Unit]
-Description=Skywave Intercept
+Description=RadioDeck
 After=network-online.target
 
 [Service]
@@ -119,13 +119,13 @@ Restart=on-failure
 WantedBy=default.target
 EOF
   systemctl --user daemon-reload
-  systemctl --user enable --now skywave-intercept.service
+  systemctl --user enable --now radiodeck.service
   sudo loginctl enable-linger "$USER" || true
 fi
 
 say "Checking tools"
 .venv/bin/python - <<'EOF'
-from skywave import tools
+from radiodeck import tools
 for t in tools.status():
     print(("  OK   " if t["found"] else "  --   ") + t["tool"].ljust(12) + (t["path"] or t["install"]))
 EOF

@@ -1,0 +1,4 @@
+"""RadioDeck - browser-based SDR signal monitoring for Windows and Linux."""
+
+__version__ = "1.1.0"
+APP_NAME = "RadioDeck"

@@ -6,15 +6,15 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from skywave.devices import parse_rtl_test
-from skywave.modes.acars import AcarsMode
-from skywave.modes.adsb import AdsbMode
-from skywave.modes.ais import AisMode
-from skywave.modes.aprs import AprsMode, parse_mic_e, parse_position
-from skywave.modes.base import fmt_m, mhz
-from skywave.modes.meters import MetersMode
-from skywave.modes.pager import PagerMode
-from skywave.modes.sensors import SensorsMode
+from radiodeck.devices import parse_rtl_test
+from radiodeck.modes.acars import AcarsMode
+from radiodeck.modes.adsb import AdsbMode
+from radiodeck.modes.ais import AisMode
+from radiodeck.modes.aprs import AprsMode, parse_mic_e, parse_position
+from radiodeck.modes.base import fmt_m, mhz
+from radiodeck.modes.meters import MetersMode
+from radiodeck.modes.pager import PagerMode
+from radiodeck.modes.sensors import SensorsMode
 
 
 def test_freq():
@@ -112,7 +112,7 @@ def test_meters():
 def test_pager_command():
     p = PagerMode()
     p.device = 1
-    import skywave.tools as t
+    import radiodeck.tools as t
     orig = t.find
     t.find = lambda name: name
     try:

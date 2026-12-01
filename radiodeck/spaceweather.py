@@ -13,7 +13,7 @@ _cache = {"time": 0, "data": None}
 
 
 def _get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "SkywaveIntercept/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "RadioDeck/1.0"})
     with urllib.request.urlopen(req, timeout=10, context=ssl.create_default_context()) as r:
         return json.loads(r.read().decode("utf-8"))
 

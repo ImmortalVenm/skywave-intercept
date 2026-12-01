@@ -1,7 +1,7 @@
-# Skywave Intercept installer for Windows 10/11.
+# RadioDeck installer for Windows 10/11.
 # Run via install_windows.bat (double-click) or:
-#   powershell -ExecutionPolicy Bypass -File install\install_windows.ps1 [-SkipTools]
-param([switch]$SkipTools)
+#   powershell -ExecutionPolicy Bypass -File install\install_windows.ps1 [-SkipTools] [-NoShortcut]
+param([switch]$SkipTools, [switch]$NoShortcut)
 
 $ErrorActionPreference = "Stop"
 $AppDir = Split-Path -Parent $PSScriptRoot
@@ -39,7 +39,7 @@ function Get-ReleaseZip($repo, $patterns, $folder) {
     $dest = Join-Path $BinDir $folder
     if (Test-Path $dest) { Write-Host "  $folder already present - skipping"; return }
     try {
-        $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ "User-Agent" = "SkywaveIntercept" }
+        $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ "User-Agent" = "RadioDeck" }
     } catch { Warn "Could not reach GitHub for $repo : $_"; return }
     $asset = $null
     foreach ($p in $patterns) {
@@ -72,16 +72,20 @@ if (-not $SkipTools) {
 }
 
 # ---------- Shortcut ----------
-Say "Creating desktop shortcut"
-$ws = New-Object -ComObject WScript.Shell
-$lnk = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath("Desktop")) "Skywave Intercept.lnk"))
-$lnk.TargetPath = Join-Path $AppDir "start.bat"
-$lnk.WorkingDirectory = $AppDir
-$lnk.Save()
+if (-not $NoShortcut) {
+    Say "Creating desktop shortcut"
+    $ws = New-Object -ComObject WScript.Shell
+    $lnk = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath("Desktop")) "RadioDeck.lnk"))
+    $lnk.TargetPath = Join-Path $AppDir "start.bat"
+    $lnk.WorkingDirectory = $AppDir
+    $ico = Join-Path $AppDir "packaging\icons\radiodeck.ico"
+    if (Test-Path $ico) { $lnk.IconLocation = $ico }
+    $lnk.Save()
+}
 
 Say "Checking tools"
 & "$AppDir\.venv\Scripts\python.exe" -c @"
-from skywave import tools
+from radiodeck import tools
 for t in tools.status():
     print(('  OK   ' if t['found'] else '  --   ') + t['tool'].ljust(12) + (t['path'] or t['install']))
 "@
@@ -89,4 +93,4 @@ for t in tools.status():
 Say "Done!"
 Write-Host "IMPORTANT: the SDR must use the WinUSB driver. If rtl_test can't open it, run Zadig"
 Write-Host "(https://zadig.akeo.ie), choose 'Bulk-In, Interface (Interface 0)' and install WinUSB."
-Write-Host "Start the app with the desktop shortcut or start.bat (start.bat --demo to test without an SDR)."
+Write-Host "Start RadioDeck from the desktop or Start menu shortcut (or start.bat --demo to test without an SDR)."
